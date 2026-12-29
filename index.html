@@ -17,6 +17,14 @@
         <p id="level-hint" class="hint">Connect the Mainspring to the Cuckoo Escapement.</p>
       </div>
       <div class="hud-right">
+        <label class="pendulum-select-wrap" title="Pendulum Cadence">
+          <span>Pendulum:</span>
+          <select id="pendulum-choice" class="pendulum-select" aria-label="Pendulum Choice">
+            <option value="0.7">Slow (60 BPM)</option>
+            <option value="1.0" selected>Standard (90 BPM)</option>
+            <option value="1.4">Rapid (120 BPM)</option>
+          </select>
+        </label>
         <button id="btn-prev" class="icon-btn" title="Previous Level" aria-label="Previous Level">◀</button>
         <button id="btn-next" class="icon-btn" title="Next Level" aria-label="Next Level">▶</button>
         <button id="btn-reset" class="btn" title="Reset Level">Reset</button>

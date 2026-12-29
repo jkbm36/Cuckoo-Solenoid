@@ -228,6 +228,8 @@
   let gearNodes = []; // Computed simulation nodes
   let levelSolved = false;
   let cuckooPop = 0; // 0..1 animation for cuckoo bird
+  let pendulumFactor = 1.0; // 0.7 Slow, 1.0 Standard, 1.4 Rapid
+  let solenoidPlungerAnim = 0; // 0..1 for chime solenoid strike
 
   // Dust motes for attic atmosphere
   const dustMotes = Array.from({ length: 34 }, () => ({
@@ -711,7 +713,7 @@
     // 4. Swinging antique pendulum clock (left-center background)
     const clkX = w * 0.13;
     const clkY = h * 0.46;
-    const swing = Math.sin(now * 0.0022) * 0.18;
+    const swing = Math.sin(now * 0.0022 * pendulumFactor) * 0.18;
     ctx.save();
     ctx.globalAlpha = 0.55;
     // Clock housing
@@ -807,7 +809,7 @@
     let anyPowered = false;
     gearNodes.forEach((n) => {
       if (n.powered) {
-        n.angle += n.dir * n.speed * dt * 1.35;
+        n.angle += n.dir * n.speed * dt * 1.35 * pendulumFactor;
         anyPowered = true;
       }
     });
@@ -816,6 +818,9 @@
     }
     if (levelSolved && cuckooPop < 1) {
       cuckooPop = Math.min(1, cuckooPop + dt * 2.5);
+      solenoidPlungerAnim = Math.min(1, solenoidPlungerAnim + dt * 5.0);
+    } else if (!levelSolved) {
+      solenoidPlungerAnim = 0;
     }
 
     // Clear & draw attic workbench
@@ -859,6 +864,43 @@
       ctx.stroke();
     });
 
+    // Draw interconnected mechanical conduits & magnetic plunger pin-locks
+    const driveNode = gearNodes[0];
+    const anyPlacedPowered = gearNodes.some((n) => n.kind === "placed" && n.powered);
+    gearNodes.forEach((n) => {
+      if (n.kind === "jammed" && driveNode) {
+        const p1 = gridToScreen(driveNode.x, driveNode.y);
+        const p2 = gridToScreen(n.x, n.y);
+        const unlocked = anyPlacedPowered;
+
+        // Interconnected copper conduit
+        ctx.save();
+        ctx.strokeStyle = unlocked ? "#e8a849" : "#5c422c";
+        ctx.lineWidth = unlocked ? 3 : 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Magnetic plunger & pin lock housing beside the node
+        const px = p2.x + n.radius * view.scale + 10;
+        const py = p2.y;
+        ctx.save();
+        ctx.fillStyle = "#8c4b23";
+        ctx.strokeStyle = "#d4a84f";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(px - 6, py - 10, 14, 20);
+        ctx.strokeRect(px - 6, py - 10, 14, 20);
+        // Sliding pin lock (retracts when unlocked)
+        const pinOffset = unlocked ? 8 : -6;
+        ctx.fillStyle = unlocked ? "#5db87a" : "#d9534f";
+        ctx.fillRect(px + pinOffset - 4, py - 3, 10, 6);
+        ctx.restore();
+      }
+    });
+
     // Draw gears
     gearNodes.forEach((n) => {
       const pos = gridToScreen(n.x, n.y);
@@ -874,6 +916,21 @@
         drawDirectionBadge(pos.x, pos.y - rPx - 16, n.dir, "Mainspring");
       } else if (n.kind === "target") {
         drawDirectionBadge(pos.x, pos.y - rPx - 16, n.requiredDir, "Cuckoo");
+        // Chime Solenoid coil & plunger next to target
+        const solX = pos.x + rPx + 14;
+        const solY = pos.y;
+        ctx.save();
+        ctx.fillStyle = "#9e5324";
+        ctx.strokeStyle = levelSolved ? "#f2cf78" : "#6c4c33";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(solX, solY - 12, 16, 24);
+        ctx.strokeRect(solX, solY - 12, 16, 24);
+        // Plunger striker
+        const strike = Math.sin(solenoidPlungerAnim * Math.PI) * 7;
+        ctx.fillStyle = "#d4a84f";
+        ctx.fillRect(solX - 6 - strike, solY - 3, 10, 6);
+        ctx.restore();
+
         if (cuckooPop > 0) {
           ctx.save();
           ctx.font = `${Math.round(22 * cuckooPop)}px serif`;
@@ -929,6 +986,13 @@
     sound.playClack(200);
     loadLevel(0);
     mainMenu.classList.add("hidden");
+  });
+
+  const pendulumChoiceEl = document.getElementById("pendulum-choice");
+  pendulumChoiceEl.addEventListener("change", (e) => {
+    pendulumFactor = parseFloat(e.target.value) || 1.0;
+    sound.init();
+    sound.playClack(240);
   });
 
   document.getElementById("btn-reset").addEventListener("click", () => loadLevel(currentLevelIdx));
