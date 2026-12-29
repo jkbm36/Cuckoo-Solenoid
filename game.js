@@ -236,6 +236,7 @@
   const levelHint = document.getElementById("level-hint");
   const gearTrayEl = document.getElementById("gear-tray");
   const winOverlay = document.getElementById("win-overlay");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
   const winTitle = document.getElementById("win-title");
   const winSubtitle = document.getElementById("win-subtitle");
 
@@ -350,6 +351,7 @@
     }
     updateTimerBadge();
     winOverlay.classList.add("hidden");
+    if (gameoverOverlay) gameoverOverlay.classList.add("hidden");
 
     levelBadge.textContent = `Level ${currentLevelIdx + 1} / ${LEVELS.length}`;
     levelHint.textContent = lvl.hint;
@@ -913,9 +915,12 @@
       timeRemaining -= dt;
       updateTimerBadge();
       if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        updateTimerBadge();
         comboCount = 0;
         updateComboBadge();
-        loadLevel(currentLevelIdx);
+        isPaused = true;
+        if (gameoverOverlay) gameoverOverlay.classList.remove("hidden");
       }
 
       // Check moving unsynchronized cuckoo weights blocking pegs
@@ -1248,6 +1253,14 @@
   const pauseRestartBtn = document.getElementById("btn-pause-restart");
   if (pauseRestartBtn) {
     pauseRestartBtn.addEventListener("click", () => {
+      setPaused(false);
+      loadLevel(currentLevelIdx);
+    });
+  }
+
+  const gameoverRestartBtn = document.getElementById("btn-gameover-restart");
+  if (gameoverRestartBtn) {
+    gameoverRestartBtn.addEventListener("click", () => {
       setPaused(false);
       loadLevel(currentLevelIdx);
     });
