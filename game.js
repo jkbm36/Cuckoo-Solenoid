@@ -255,6 +255,8 @@
   let comboCount = 0; // Consecutive on-beat solenoid activations
   let score = 0; // Total score from timed solenoid activations
   let timeRemaining = 60; // Countdown timer in seconds
+  let isPaused = false;
+  let highestUnlockedLevel = 0;
 
   function updateComboBadge() {
     if (comboBadge) {
@@ -491,6 +493,9 @@
     const target = gearNodes[1];
     if (target.powered && target.dir === target.requiredDir && !levelSolved) {
       levelSolved = true;
+      if (currentLevelIdx + 1 > highestUnlockedLevel && currentLevelIdx + 1 < LEVELS.length) {
+        highestUnlockedLevel = currentLevelIdx + 1;
+      }
       sound.playCuckoo();
       setTimeout(() => {
         winTitle.textContent = currentLevelIdx === LEVELS.length - 1
@@ -904,7 +909,7 @@
 
     // Countdown timer (active during gameplay)
     const menuOpen = mainMenu && !mainMenu.classList.contains("hidden");
-    if (!menuOpen && !levelSolved) {
+    if (!menuOpen && !levelSolved && !isPaused) {
       timeRemaining -= dt;
       updateTimerBadge();
       if (timeRemaining <= 0) {
@@ -938,12 +943,14 @@
 
     // Update gear rotations
     let anyPowered = false;
-    gearNodes.forEach((n) => {
-      if (n.powered) {
-        n.angle += n.dir * n.speed * dt * 1.35 * pendulumFactor;
-        anyPowered = true;
-      }
-    });
+    if (!isPaused) {
+      gearNodes.forEach((n) => {
+        if (n.powered) {
+          n.angle += n.dir * n.speed * dt * 1.35 * pendulumFactor;
+          anyPowered = true;
+        }
+      });
+    }
     if (anyPowered && !levelSolved) {
       sound.playTick();
     }
@@ -1222,7 +1229,34 @@
     sound.playClack(240);
   });
 
-  document.getElementById("btn-reset").addEventListener("click", () => loadLevel(currentLevelIdx));
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const pauseBtn = document.getElementById("btn-pause");
+
+  function setPaused(paused) {
+    isPaused = paused;
+    if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !paused);
+    if (pauseBtn) pauseBtn.textContent = paused ? "Resume" : "Pause";
+  }
+
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", () => setPaused(!isPaused));
+  }
+  const resumeBtn = document.getElementById("btn-resume");
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", () => setPaused(false));
+  }
+  const pauseRestartBtn = document.getElementById("btn-pause-restart");
+  if (pauseRestartBtn) {
+    pauseRestartBtn.addEventListener("click", () => {
+      setPaused(false);
+      loadLevel(currentLevelIdx);
+    });
+  }
+
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    setPaused(false);
+    loadLevel(currentLevelIdx);
+  });
   document.getElementById("btn-prev").addEventListener("click", () => loadLevel(currentLevelIdx - 1));
   document.getElementById("btn-next").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
   document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx));
@@ -1286,7 +1320,10 @@
         recomputeSimulation();
       }
     } else if (e.key === "r" || e.key === "R") {
+      setPaused(false);
       loadLevel(currentLevelIdx);
+    } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+      setPaused(!isPaused);
     }
   });
 
