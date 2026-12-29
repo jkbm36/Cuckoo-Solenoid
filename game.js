@@ -1039,6 +1039,22 @@
         ctx.fillStyle = unlocked ? "#5db87a" : (isNextInSeq ? "#f2cf78" : "#e07a38");
         const statusText = unlocked ? `#${seqNum} ACTIVE` : (isNextInSeq && isBeatWindow ? `#${seqNum} SYNC!` : `#${seqNum} LOCKED`);
         ctx.fillText(statusText, px + 1, badgeY);
+
+        // Visual tutorial indicators on Level 1
+        if (currentLevelIdx === 0 && isNextInSeq && !unlocked) {
+          ctx.strokeStyle = isBeatWindow ? "rgba(93, 184, 122, 0.85)" : "rgba(242, 207, 120, 0.45)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px + 1, py, 16 + rhythmicPulse * 6, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "#f4ead5";
+          ctx.font = "600 10px system-ui, sans-serif";
+          const tutText = sequenceStep === 0
+            ? "Click or press E on SYNC!"
+            : "Chain on beat for Combo 2x!";
+          ctx.fillText(tutText, px + 1, py + 38);
+        }
         ctx.restore();
       }
     });
