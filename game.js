@@ -917,7 +917,7 @@
         jammedCounter++;
         const p1 = gridToScreen(driveNode.x, driveNode.y);
         const p2 = gridToScreen(n.x, n.y);
-        const unlocked = anyPlacedPowered || Boolean(n.pinUnlocked);
+        const unlocked = Boolean(n.pinUnlocked);
 
         // Interconnected copper conduit with rhythmic pulse
         ctx.save();
@@ -1114,9 +1114,14 @@
         placeOrSwapGear(activePegCursor, selectedTraySize);
       }
     } else if (e.key === "e" || e.key === "E") {
-      manualSolenoidActive = !manualSolenoidActive;
       sound.init();
-      sound.playClack(manualSolenoidActive ? 340 : 160);
+      const jammedNodes = gearNodes.filter((n) => n.kind === "jammed");
+      if (sequenceStep < jammedNodes.length) {
+        jammedNodes[sequenceStep].pinUnlocked = true;
+        sequenceStep++;
+        sound.playClack(340);
+        recomputeSimulation();
+      }
     } else if (e.key === "r" || e.key === "R") {
       loadLevel(currentLevelIdx);
     }
