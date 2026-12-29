@@ -230,6 +230,8 @@
   let cuckooPop = 0; // 0..1 animation for cuckoo bird
   let pendulumFactor = 1.0; // 0.7 Slow, 1.0 Standard, 1.4 Rapid
   let solenoidPlungerAnim = 0; // 0..1 for chime solenoid strike
+  let activePegCursor = 0; // Keyboard-selected peg index
+  let manualSolenoidActive = false; // Manual solenoid activation state
 
   // Dust motes for attic atmosphere
   const dustMotes = Array.from({ length: 34 }, () => ({
@@ -853,20 +855,28 @@
     ctx.restore();
 
     // Draw empty pegs
-    lvl.pegs.forEach((p) => {
+    lvl.pegs.forEach((p, idx) => {
       const pos = gridToScreen(p.x, p.y);
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, Math.max(6, view.scale * 0.11), 0, Math.PI * 2);
       ctx.fillStyle = "#1a120c";
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#b88a3c";
+      ctx.strokeStyle = idx === activePegCursor ? "#f2cf78" : "#b88a3c";
       ctx.stroke();
+
+      if (idx === activePegCursor) {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, Math.max(11, view.scale * 0.19), 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(242, 207, 120, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
     });
 
     // Draw interconnected mechanical conduits & magnetic plunger pin-locks
     const driveNode = gearNodes[0];
-    const anyPlacedPowered = gearNodes.some((n) => n.kind === "placed" && n.powered);
+    const anyPlacedPowered = gearNodes.some((n) => n.kind === "placed" && n.powered) || manualSolenoidActive;
     gearNodes.forEach((n) => {
       if (n.kind === "jammed" && driveNode) {
         const p1 = gridToScreen(driveNode.x, driveNode.y);
@@ -1005,6 +1015,44 @@
   soundBtn.addEventListener("click", () => {
     sound.muted = !sound.muted;
     soundBtn.textContent = sound.muted ? "🔇" : "🔊";
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (mainMenu && !mainMenu.classList.contains("hidden")) return;
+    const lvl = LEVELS[currentLevelIdx];
+    const pegCount = lvl.pegs.length;
+
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D" || e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+      activePegCursor = (activePegCursor + 1) % pegCount;
+      sound.playClack(180);
+    } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      activePegCursor = (activePegCursor - 1 + pegCount) % pegCount;
+      sound.playClack(180);
+    } else if (e.key === "1") {
+      selectedTraySize = "S";
+      renderTray();
+    } else if (e.key === "2") {
+      selectedTraySize = "M";
+      renderTray();
+    } else if (e.key === "3") {
+      selectedTraySize = "L";
+      renderTray();
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (levelSolved) return;
+      const existing = placedGears.find((pg) => pg.pegIdx === activePegCursor);
+      if (existing) {
+        placeOrSwapGear(activePegCursor, null);
+      } else if (selectedTraySize && trayCounts[selectedTraySize] > 0) {
+        placeOrSwapGear(activePegCursor, selectedTraySize);
+      }
+    } else if (e.key === "e" || e.key === "E") {
+      manualSolenoidActive = !manualSolenoidActive;
+      sound.init();
+      sound.playClack(manualSolenoidActive ? 340 : 160);
+    } else if (e.key === "r" || e.key === "R") {
+      loadLevel(currentLevelIdx);
+    }
   });
 
   window.addEventListener("resize", resizeCanvas);
