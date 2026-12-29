@@ -630,6 +630,174 @@
     ctx.restore();
   }
 
+  function drawAtticBackground(now) {
+    const w = view.width;
+    const h = view.height;
+
+    // 1. Aged wooden wall planks
+    ctx.fillStyle = "#1b130d";
+    ctx.fillRect(0, 0, w, h);
+
+    const plankW = Math.max(64, w / 10);
+    for (let x = 0; x < w; x += plankW) {
+      ctx.fillStyle = (Math.floor(x / plankW) % 2 === 0) ? "#1f160f" : "#1a120c";
+      ctx.fillRect(x, 0, plankW - 2, h);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fillRect(x + plankW - 2, 0, 2, h);
+    }
+
+    // 2. Sloped attic rafters
+    ctx.save();
+    ctx.fillStyle = "#2b1d14";
+    ctx.strokeStyle = "#120c08";
+    ctx.lineWidth = 2;
+    // Left rafter
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.28);
+    ctx.lineTo(w * 0.24, 0);
+    ctx.lineTo(w * 0.29, 0);
+    ctx.lineTo(0, h * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Right rafter
+    ctx.beginPath();
+    ctx.moveTo(w, h * 0.28);
+    ctx.lineTo(w * 0.76, 0);
+    ctx.lineTo(w * 0.71, 0);
+    ctx.lineTo(w, h * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Dusty dormer window (top-left) with soft moonlight beam
+    const winX = w * 0.08;
+    const winY = h * 0.08;
+    const winW = Math.min(72, w * 0.11);
+    const winH = winW * 1.25;
+    ctx.save();
+    ctx.fillStyle = "#212b38";
+    ctx.strokeStyle = "#3a281b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, [winW / 2, winW / 2, 4, 4]);
+    ctx.fill();
+    ctx.stroke();
+    // Window panes
+    ctx.strokeStyle = "#2d1f15";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(winX + winW / 2, winY);
+    ctx.lineTo(winX + winW / 2, winY + winH);
+    ctx.moveTo(winX, winY + winH * 0.55);
+    ctx.lineTo(winX + winW, winY + winH * 0.55);
+    ctx.stroke();
+
+    // Moonlight shaft
+    const moonGrad = ctx.createLinearGradient(winX, winY, winX + winW * 2.2, h * 0.85);
+    moonGrad.addColorStop(0, "rgba(170, 200, 235, 0.11)");
+    moonGrad.addColorStop(1, "rgba(170, 200, 235, 0)");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + winH);
+    ctx.lineTo(winX + winW, winY + winH);
+    ctx.lineTo(winX + winW * 2.6, h);
+    ctx.lineTo(winX + winW * 0.4, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Swinging antique pendulum clock (left-center background)
+    const clkX = w * 0.13;
+    const clkY = h * 0.46;
+    const swing = Math.sin(now * 0.0022) * 0.18;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    // Clock housing
+    ctx.fillStyle = "#2b1c12";
+    ctx.strokeStyle = "#4d3523";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(clkX - 20, clkY - 32, 40, 52, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Clock face
+    ctx.beginPath();
+    ctx.arc(clkX, clkY - 12, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#d9cba8";
+    ctx.fill();
+    // Pendulum rod & bob
+    ctx.translate(clkX, clkY + 16);
+    ctx.rotate(swing);
+    ctx.strokeStyle = "#b88a3c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 38);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 40, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#d4a84f";
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Antique shelf with bell jar & horology ledgers (right background)
+    const shX = w * 0.82;
+    const shY = h * 0.42;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = "#332217";
+    ctx.fillRect(shX - 36, shY, 72, 6);
+    // Leather-bound ledgers
+    ctx.fillStyle = "#5c2b1e";
+    ctx.fillRect(shX - 28, shY - 26, 9, 26);
+    ctx.fillStyle = "#3b4228";
+    ctx.fillRect(shX - 18, shY - 22, 8, 22);
+    // Glass bell jar
+    ctx.fillStyle = "rgba(180, 210, 220, 0.16)";
+    ctx.strokeStyle = "rgba(220, 235, 240, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(shX + 4, shY - 28, 20, 28, [10, 10, 0, 0]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Hanging brass pendant lamp (top-right) & warm lantern glow
+    const lampX = w * 0.85;
+    const lampY = h * 0.14;
+    ctx.save();
+    ctx.strokeStyle = "#3d2c1e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lampX, 0);
+    ctx.lineTo(lampX, lampY);
+    ctx.stroke();
+    ctx.fillStyle = "#a3782c";
+    ctx.beginPath();
+    ctx.moveTo(lampX - 16, lampY + 10);
+    ctx.lineTo(lampX + 16, lampY + 10);
+    ctx.lineTo(lampX + 6, lampY);
+    ctx.lineTo(lampX - 6, lampY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    const glow = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.35,
+      20,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    glow.addColorStop(0, "rgba(235, 168, 72, 0.14)");
+    glow.addColorStop(1, "rgba(10, 7, 4, 0.45)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+  }
+
   let lastTime = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -652,20 +820,7 @@
 
     // Clear & draw attic workbench
     ctx.clearRect(0, 0, view.width, view.height);
-
-    // Warm lantern glow
-    const glow = ctx.createRadialGradient(
-      view.width * 0.5,
-      view.height * 0.35,
-      20,
-      view.width * 0.5,
-      view.height * 0.5,
-      Math.max(view.width, view.height) * 0.7
-    );
-    glow.addColorStop(0, "rgba(235, 168, 72, 0.14)");
-    glow.addColorStop(1, "rgba(12, 8, 5, 0.4)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, view.width, view.height);
+    drawAtticBackground(now);
 
     // Wooden clockmaker's board
     const lvl = LEVELS[currentLevelIdx];
