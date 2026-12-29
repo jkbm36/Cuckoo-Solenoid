@@ -74,6 +74,28 @@ html, body {
   color: var(--brass-bright);
 }
 
+.badge.low-time {
+  background: rgba(217, 83, 79, 0.25);
+  border-color: #d9534f;
+  color: #ffb3b0;
+}
+
+.progress-track {
+  width: 72px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(212, 168, 79, 0.35);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--brass), #5db87a);
+  transition: width 0.2s ease;
+}
+
 .hud-center {
   flex: 1 1 220px;
   text-align: center;

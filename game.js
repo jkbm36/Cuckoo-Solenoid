@@ -216,6 +216,8 @@
   const levelBadge = document.getElementById("level-badge");
   const comboBadge = document.getElementById("combo-badge");
   const timerBadge = document.getElementById("timer-badge");
+  const sequenceBadge = document.getElementById("sequence-badge");
+  const progressFill = document.getElementById("progress-fill");
   const levelHint = document.getElementById("level-hint");
   const gearTrayEl = document.getElementById("gear-tray");
   const winOverlay = document.getElementById("win-overlay");
@@ -247,7 +249,20 @@
 
   function updateTimerBadge() {
     if (timerBadge) {
-      timerBadge.textContent = `Time ${Math.max(0, Math.ceil(timeRemaining))}s`;
+      const secs = Math.max(0, Math.ceil(timeRemaining));
+      timerBadge.textContent = `Time ${secs}s`;
+      timerBadge.classList.toggle("low-time", secs <= 15);
+    }
+  }
+
+  function updateSequenceHud() {
+    const total = gearNodes.filter((n) => n.kind === "jammed").length;
+    if (sequenceBadge) {
+      sequenceBadge.textContent = total > 0 ? `Seq ${sequenceStep} / ${total}` : "Seq Ready";
+    }
+    if (progressFill) {
+      const pct = total > 0 ? Math.min(100, Math.round((sequenceStep / total) * 100)) : (levelSolved ? 100 : 0);
+      progressFill.style.width = `${pct}%`;
     }
   }
 
@@ -451,6 +466,7 @@
     }
 
     gearNodes = nodes;
+    updateSequenceHud();
 
     // Check win condition
     const target = gearNodes[1];
