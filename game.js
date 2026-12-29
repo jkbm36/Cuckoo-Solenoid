@@ -232,6 +232,7 @@
   let solenoidPlungerAnim = 0; // 0..1 for chime solenoid strike
   let activePegCursor = 0; // Keyboard-selected peg index
   let manualSolenoidActive = false; // Manual solenoid activation state
+  let sequenceStep = 0; // Current index in solenoid activation sequence
 
   // Dust motes for attic atmosphere
   const dustMotes = Array.from({ length: 34 }, () => ({
@@ -291,6 +292,8 @@
     selectedTraySize = Object.keys(trayCounts).find((k) => trayCounts[k] > 0) || null;
     levelSolved = false;
     cuckooPop = 0;
+    sequenceStep = 0;
+    manualSolenoidActive = false;
     winOverlay.classList.add("hidden");
 
     levelBadge.textContent = `Level ${currentLevelIdx + 1} / ${LEVELS.length}`;
@@ -508,18 +511,26 @@
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
-    // Check if user clicked a magnetic solenoid plunger housing to activate its corresponding pin-lock
-    for (const n of gearNodes) {
-      if (n.kind === "jammed") {
-        const p2 = gridToScreen(n.x, n.y);
-        const px = p2.x + n.radius * view.scale + 10;
-        const py = p2.y;
-        if (Math.abs(sx - px) <= 18 && Math.abs(sy - py) <= 22) {
-          n.pinUnlocked = !n.pinUnlocked;
-          sound.playClack(n.pinUnlocked ? 340 : 160);
-          recomputeSimulation();
-          return;
+    // Check if user clicked a magnetic solenoid plunger housing to activate its corresponding pin-lock in sequence
+    const jammedNodes = gearNodes.filter((n) => n.kind === "jammed");
+    for (let jIdx = 0; jIdx < jammedNodes.length; jIdx++) {
+      const n = jammedNodes[jIdx];
+      const p2 = gridToScreen(n.x, n.y);
+      const px = p2.x + n.radius * view.scale + 10;
+      const py = p2.y;
+      if (Math.abs(sx - px) <= 18 && Math.abs(sy - py) <= 22) {
+        if (jIdx === sequenceStep) {
+          n.pinUnlocked = true;
+          sequenceStep++;
+          sound.playClack(340);
+        } else {
+          // Out of sequence: reset sequence
+          jammedNodes.forEach((jn) => { jn.pinUnlocked = false; });
+          sequenceStep = 0;
+          sound.playClack(130);
         }
+        recomputeSimulation();
+        return;
       }
     }
 
@@ -898,8 +909,12 @@
     const rhythmicPulse = 0.5 + 0.5 * Math.sin(syncPhase * 2);
     const solenoidSwing = Math.sin(syncPhase) * 0.28;
 
+    let jammedCounter = 0;
     gearNodes.forEach((n) => {
       if (n.kind === "jammed" && driveNode) {
+        const seqNum = jammedCounter + 1;
+        const isNextInSeq = jammedCounter === sequenceStep;
+        jammedCounter++;
         const p1 = gridToScreen(driveNode.x, driveNode.y);
         const p2 = gridToScreen(n.x, n.y);
         const unlocked = anyPlacedPowered || Boolean(n.pinUnlocked);
@@ -956,8 +971,9 @@
         ctx.beginPath();
         ctx.arc(px + 1, badgeY - 10, 3.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = unlocked ? "#5db87a" : "#e07a38";
-        ctx.fillText(unlocked ? "ACTIVE" : (isBeatWindow ? "SYNC!" : "LOCKED"), px + 1, badgeY);
+        ctx.fillStyle = unlocked ? "#5db87a" : (isNextInSeq ? "#f2cf78" : "#e07a38");
+        const statusText = unlocked ? `#${seqNum} ACTIVE` : (isNextInSeq && isBeatWindow ? `#${seqNum} SYNC!` : `#${seqNum} LOCKED`);
+        ctx.fillText(statusText, px + 1, badgeY);
         ctx.restore();
       }
     });
