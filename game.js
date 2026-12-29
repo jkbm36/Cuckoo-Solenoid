@@ -877,17 +877,23 @@
     // Draw interconnected mechanical conduits & magnetic plunger pin-locks
     const driveNode = gearNodes[0];
     const anyPlacedPowered = gearNodes.some((n) => n.kind === "placed" && n.powered) || manualSolenoidActive;
+    const rhythmicPulse = 0.5 + 0.5 * Math.sin(now * 0.0044 * pendulumFactor);
+    const solenoidSwing = Math.sin(now * 0.0022 * pendulumFactor) * 0.28;
+
     gearNodes.forEach((n) => {
       if (n.kind === "jammed" && driveNode) {
         const p1 = gridToScreen(driveNode.x, driveNode.y);
         const p2 = gridToScreen(n.x, n.y);
         const unlocked = anyPlacedPowered;
 
-        // Interconnected copper conduit
+        // Interconnected copper conduit with rhythmic pulse
         ctx.save();
-        ctx.strokeStyle = unlocked ? "#e8a849" : "#5c422c";
-        ctx.lineWidth = unlocked ? 3 : 2;
+        ctx.strokeStyle = unlocked
+          ? `rgba(242, 207, 120, ${0.45 + rhythmicPulse * 0.55})`
+          : `rgba(92, 66, 44, ${0.55 + rhythmicPulse * 0.25})`;
+        ctx.lineWidth = unlocked ? 2.5 + rhythmicPulse * 1.5 : 2;
         ctx.setLineDash([6, 4]);
+        ctx.lineDashOffset = -(now * 0.015 * pendulumFactor);
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
@@ -899,7 +905,7 @@
         const py = p2.y;
         ctx.save();
         ctx.fillStyle = "#8c4b23";
-        ctx.strokeStyle = "#d4a84f";
+        ctx.strokeStyle = unlocked ? `rgba(242, 207, 120, ${0.5 + rhythmicPulse * 0.5})` : "#d4a84f";
         ctx.lineWidth = 1.5;
         ctx.fillRect(px - 6, py - 10, 14, 20);
         ctx.strokeRect(px - 6, py - 10, 14, 20);
@@ -907,6 +913,20 @@
         const pinOffset = unlocked ? 8 : -6;
         ctx.fillStyle = unlocked ? "#5db87a" : "#d9534f";
         ctx.fillRect(px + pinOffset - 4, py - 3, 10, 6);
+
+        // Moving solenoid pendulum bob
+        ctx.translate(px + 1, py + 10);
+        ctx.rotate(solenoidSwing);
+        ctx.strokeStyle = "#b88a3c";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 16);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 17, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? "#f2cf78" : "#d4a84f";
+        ctx.fill();
         ctx.restore();
       }
     });
