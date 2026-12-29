@@ -155,6 +155,9 @@
       fixed: [
         { x: 3.35, y: 2.5, size: "S", jammed: true }
       ],
+      weights: [
+        { x: 2.4, yMin: 1.2, yMax: 3.8, speed: 1.35, phase: 0.4 }
+      ],
       tray: { S: 1, M: 1, L: 1 }
     },
     {
@@ -172,6 +175,9 @@
         { x: 1.54, y: 2.4 }
       ],
       fixed: [],
+      weights: [
+        { x: 2.74, yMin: 1.0, yMax: 3.8, speed: 1.6, phase: 1.1 }
+      ],
       tray: { S: 2, M: 2, L: 0 }
     },
     {
@@ -906,6 +912,28 @@
         updateComboBadge();
         loadLevel(currentLevelIdx);
       }
+
+      // Check moving unsynchronized cuckoo weights blocking pegs
+      const lvlWeights = LEVELS[currentLevelIdx].weights || [];
+      let dislodged = false;
+      lvlWeights.forEach((wt) => {
+        const wy = wt.yMin + (wt.yMax - wt.yMin) * (0.5 + 0.5 * Math.sin(now * 0.001 * wt.speed + wt.phase));
+        wt.currentY = wy;
+        for (let i = placedGears.length - 1; i >= 0; i--) {
+          const pg = placedGears[i];
+          const peg = LEVELS[currentLevelIdx].pegs[pg.pegIdx];
+          if (Math.hypot(peg.x - wt.x, peg.y - wy) < 0.65) {
+            trayCounts[pg.size]++;
+            placedGears.splice(i, 1);
+            dislodged = true;
+          }
+        }
+      });
+      if (dislodged) {
+        sound.playClack(140);
+        renderTray();
+        recomputeSimulation();
+      }
     }
 
     // Update gear rotations
@@ -1106,6 +1134,38 @@
           ctx.restore();
         }
       }
+    });
+
+    // Draw moving unsynchronized cuckoo weights
+    (lvl.weights || []).forEach((wt) => {
+      const wy = wt.currentY !== undefined
+        ? wt.currentY
+        : wt.yMin + (wt.yMax - wt.yMin) * (0.5 + 0.5 * Math.sin(now * 0.001 * wt.speed + wt.phase));
+      const topPos = gridToScreen(wt.x, 0.2);
+      const wtPos = gridToScreen(wt.x, wy);
+      ctx.save();
+      // Brass chain
+      ctx.strokeStyle = "#8c6723";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(topPos.x, topPos.y);
+      ctx.lineTo(wtPos.x, wtPos.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Pine-cone / brass cuckoo weight
+      ctx.fillStyle = "#5c3a1e";
+      ctx.strokeStyle = "#e07a38";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(wtPos.x - 10, wtPos.y - 16, 20, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f4ead5";
+      ctx.font = "bold 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("WT", wtPos.x, wtPos.y + 3);
+      ctx.restore();
     });
 
     // Draw dragged gear preview
