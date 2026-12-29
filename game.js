@@ -42,20 +42,60 @@
     playTick() {
       if (this.muted) return;
       const nowMs = performance.now();
-      if (nowMs - this.lastTick < 480) return;
+      const interval = Math.max(260, 520 / pendulumFactor);
+      if (nowMs - this.lastTick < interval) return;
       this.lastTick = nowMs;
       if (!this.ctx || this.ctx.state !== "running") return;
+      this.tickToggle = !this.tickToggle;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(880, now);
-      gain.gain.setValueAtTime(0.025, now);
+      osc.frequency.setValueAtTime(this.tickToggle ? 920 : 740, now);
+      gain.gain.setValueAtTime(0.03, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(now);
       osc.stop(now + 0.03);
+    }
+
+    playCombo(combo) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      const baseFreq = 440 + Math.min(combo, 6) * 65;
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.12);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    playWarning() {
+      if (this.muted) return;
+      const nowMs = performance.now();
+      if (this.lastWarn && nowMs - this.lastWarn < 950) return;
+      this.lastWarn = nowMs;
+      if (!this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
     }
 
     playCuckoo() {
@@ -590,7 +630,7 @@
             score += 100 * comboCount;
             timeRemaining += 5;
             updateTimerBadge();
-            sound.playClack(340 + comboCount * 40);
+            sound.playCombo(comboCount);
           } else {
             comboCount = 0;
             score += 25;
@@ -914,6 +954,9 @@
     if (!menuOpen && !levelSolved && !isPaused) {
       timeRemaining -= dt;
       updateTimerBadge();
+      if (timeRemaining > 0 && timeRemaining <= 10) {
+        sound.playWarning();
+      }
       if (timeRemaining <= 0) {
         timeRemaining = 0;
         updateTimerBadge();
@@ -1323,7 +1366,7 @@
           score += 100 * comboCount;
           timeRemaining += 5;
           updateTimerBadge();
-          sound.playClack(340 + comboCount * 40);
+          sound.playCombo(comboCount);
         } else {
           comboCount = 0;
           score += 25;
