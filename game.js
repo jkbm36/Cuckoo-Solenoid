@@ -1,0 +1,774 @@
+(() => {
+  "use strict";
+
+  // =========================================================================
+  // Audio Engine (Web Audio API — zero external assets)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.lastTick = 0;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    }
+
+    playClack(pitch = 220) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    playTick() {
+      if (this.muted) return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastTick < 480) return;
+      this.lastTick = nowMs;
+      if (!this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+    }
+
+    playCuckoo() {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const notes = [
+        { freq: 659.25, start: 0.0, dur: 0.16 }, // E5
+        { freq: 523.25, start: 0.2, dur: 0.26 }, // C5
+        { freq: 659.25, start: 0.55, dur: 0.16 },
+        { freq: 523.25, start: 0.75, dur: 0.32 }
+      ];
+      notes.forEach((n) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        gain.gain.setValueAtTime(0.001, now + n.start);
+        gain.gain.linearRampToValueAtTime(0.22, now + n.start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      });
+    }
+  }
+
+  // =========================================================================
+  // Gear Types & Level Definitions
+  // =========================================================================
+  // Grid unit = 1.0. Gear radius in grid units:
+  // Small (S): 0.48 (8 teeth)
+  // Medium (M): 0.72 (12 teeth)
+  // Large (L): 0.96 (16 teeth)
+  // Two gears mesh if distance(a, b) is within [rA + rB - 0.12, rA + rB + 0.12]
+  // and they don't overlap another gear (distance < rA + rB - 0.14).
+  const GEAR_SPECS = {
+    S: { label: "Small (8T)", teeth: 8, radius: 0.48, color: "#d8ad54" },
+    M: { label: "Medium (12T)", teeth: 12, radius: 0.72, color: "#c9963b" },
+    L: { label: "Large (16T)", teeth: 16, radius: 0.96, color: "#b88228" }
+  };
+
+  const LEVELS = [
+    {
+      title: "First Tick",
+      hint: "Place a Medium gear on the center peg to link the Mainspring to the Cuckoo.",
+      cols: 6,
+      rows: 4,
+      drive: { x: 1.3, y: 2.0, size: "M", dir: 1 },
+      target: { x: 4.18, y: 2.0, size: "M", requiredDir: 1 },
+      pegs: [
+        { x: 2.74, y: 2.0 }
+      ],
+      fixed: [],
+      tray: { S: 0, M: 1, L: 0 }
+    },
+    {
+      title: "Reverse Escapement",
+      hint: "The Cuckoo needs Counter-Clockwise (CCW) spin. Use two meshing gears!",
+      cols: 7,
+      rows: 4,
+      drive: { x: 1.2, y: 2.0, size: "M", dir: 1 },
+      target: { x: 5.04, y: 2.0, size: "M", requiredDir: -1 },
+      pegs: [
+        { x: 2.4, y: 2.0 },
+        { x: 3.6, y: 2.0 },
+        { x: 2.4, y: 0.95 }
+      ],
+      fixed: [],
+      tray: { S: 2, M: 1, L: 0 }
+    },
+    {
+      title: "The Attic Beam",
+      hint: "Route the gear train around the oak beam using Small and Large gears.",
+      cols: 7,
+      rows: 5,
+      drive: { x: 1.2, y: 2.5, size: "M", dir: 1 },
+      target: { x: 5.5, y: 2.5, size: "M", requiredDir: 1 },
+      pegs: [
+        { x: 2.4, y: 1.54 },
+        { x: 3.84, y: 1.54 },
+        { x: 4.8, y: 2.5 },
+        { x: 2.4, y: 3.46 },
+        { x: 3.84, y: 3.46 }
+      ],
+      fixed: [
+        { x: 3.35, y: 2.5, size: "S", jammed: true }
+      ],
+      tray: { S: 1, M: 1, L: 1 }
+    },
+    {
+      title: "Pendulum Bridge",
+      hint: "Connect the upper drive to the lower Cuckoo. Watch the rotation direction!",
+      cols: 7,
+      rows: 5,
+      drive: { x: 1.3, y: 1.2, size: "L", dir: 1 },
+      target: { x: 5.3, y: 3.6, size: "M", requiredDir: -1 },
+      pegs: [
+        { x: 2.74, y: 1.2 },
+        { x: 2.74, y: 2.4 },
+        { x: 3.94, y: 2.4 },
+        { x: 3.94, y: 3.6 },
+        { x: 1.54, y: 2.4 }
+      ],
+      fixed: [],
+      tray: { S: 2, M: 2, L: 0 }
+    },
+    {
+      title: "Twin Chimes",
+      hint: "Bridge the gap with the right combination of Small, Medium, and Large gears.",
+      cols: 8,
+      rows: 5,
+      drive: { x: 1.2, y: 2.5, size: "S", dir: 1 },
+      target: { x: 6.48, y: 2.5, size: "L", requiredDir: -1 },
+      pegs: [
+        { x: 2.4, y: 2.5 },
+        { x: 3.84, y: 2.5 },
+        { x: 5.04, y: 2.5 },
+        { x: 3.84, y: 1.2 },
+        { x: 5.04, y: 1.2 }
+      ],
+      fixed: [],
+      tray: { S: 1, M: 2, L: 1 }
+    },
+    {
+      title: "Grandfather's Masterpiece",
+      hint: "The final attic clock! Route around the jammed gears to chime Counter-Clockwise.",
+      cols: 8,
+      rows: 6,
+      drive: { x: 1.2, y: 1.3, size: "M", dir: 1 },
+      target: { x: 6.4, y: 4.5, size: "M", requiredDir: -1 },
+      pegs: [
+        { x: 2.4, y: 1.3 },
+        { x: 3.6, y: 1.3 },
+        { x: 3.6, y: 2.5 },
+        { x: 3.6, y: 3.7 },
+        { x: 4.8, y: 3.7 },
+        { x: 5.2, y: 4.5 },
+        { x: 2.4, y: 2.5 },
+        { x: 2.4, y: 3.7 }
+      ],
+      fixed: [
+        { x: 4.9, y: 2.1, size: "M", jammed: true }
+      ],
+      tray: { S: 2, M: 2, L: 1 }
+    }
+  ];
+
+  // =========================================================================
+  // Game State
+  // =========================================================================
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const sound = new SoundEngine();
+
+  const levelBadge = document.getElementById("level-badge");
+  const levelHint = document.getElementById("level-hint");
+  const gearTrayEl = document.getElementById("gear-tray");
+  const winOverlay = document.getElementById("win-overlay");
+  const winTitle = document.getElementById("win-title");
+  const winSubtitle = document.getElementById("win-subtitle");
+
+  let currentLevelIdx = 0;
+  let selectedTraySize = null;
+  let dragging = null; // { size, screenX, screenY, fromPegIdx }
+  let placedGears = []; // Array of { pegIdx, size }
+  let trayCounts = { S: 0, M: 0, L: 0 };
+  let gearNodes = []; // Computed simulation nodes
+  let levelSolved = false;
+  let cuckooPop = 0; // 0..1 animation for cuckoo bird
+
+  // Dust motes for attic atmosphere
+  const dustMotes = Array.from({ length: 34 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 0.8 + Math.random() * 1.8,
+    vx: (Math.random() - 0.5) * 0.012,
+    vy: -0.005 - Math.random() * 0.012,
+    alpha: 0.15 + Math.random() * 0.35
+  }));
+
+  // Viewport transform
+  let view = { scale: 60, offsetX: 0, offsetY: 0, width: 800, height: 500 };
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    view.width = rect.width;
+    view.height = rect.height;
+
+    const lvl = LEVELS[currentLevelIdx];
+    const padX = 36;
+    const padY = 28;
+    const scaleX = (rect.width - padX * 2) / lvl.cols;
+    const scaleY = (rect.height - padY * 2) / lvl.rows;
+    view.scale = Math.max(28, Math.min(scaleX, scaleY, 96));
+    view.offsetX = (rect.width - lvl.cols * view.scale) / 2;
+    view.offsetY = (rect.height - lvl.rows * view.scale) / 2;
+  }
+
+  function gridToScreen(gx, gy) {
+    return {
+      x: view.offsetX + gx * view.scale,
+      y: view.offsetY + gy * view.scale
+    };
+  }
+
+  function screenToGrid(sx, sy) {
+    return {
+      x: (sx - view.offsetX) / view.scale,
+      y: (sy - view.offsetY) / view.scale
+    };
+  }
+
+  // =========================================================================
+  // Level Loading & Simulation
+  // =========================================================================
+  function loadLevel(idx) {
+    currentLevelIdx = (idx + LEVELS.length) % LEVELS.length;
+    const lvl = LEVELS[currentLevelIdx];
+    placedGears = [];
+    trayCounts = { ...lvl.tray };
+    selectedTraySize = Object.keys(trayCounts).find((k) => trayCounts[k] > 0) || null;
+    levelSolved = false;
+    cuckooPop = 0;
+    winOverlay.classList.add("hidden");
+
+    levelBadge.textContent = `Level ${currentLevelIdx + 1} / ${LEVELS.length}`;
+    levelHint.textContent = lvl.hint;
+
+    resizeCanvas();
+    renderTray();
+    recomputeSimulation();
+  }
+
+  function renderTray() {
+    gearTrayEl.innerHTML = "";
+    ["S", "M", "L"].forEach((size) => {
+      const count = trayCounts[size] || 0;
+      const spec = GEAR_SPECS[size];
+      const item = document.createElement("div");
+      item.className = "tray-item" + (selectedTraySize === size ? " selected" : "") + (count <= 0 ? " empty" : "");
+      item.innerHTML = `
+        <span class="tray-glyph">${spec.teeth}T</span>
+        <span class="tray-info">${spec.label.split(" ")[0]}<span class="tray-count">×${count}</span></span>
+      `;
+      item.addEventListener("pointerdown", (e) => {
+        if (count <= 0 || levelSolved) return;
+        selectedTraySize = size;
+        renderTray();
+        const rect = canvas.getBoundingClientRect();
+        dragging = {
+          size,
+          screenX: e.clientX - rect.left,
+          screenY: e.clientY - rect.top,
+          fromPegIdx: null
+        };
+      });
+      gearTrayEl.appendChild(item);
+    });
+  }
+
+  function recomputeSimulation() {
+    const lvl = LEVELS[currentLevelIdx];
+    const nodes = [];
+
+    // 0: Drive gear
+    nodes.push({
+      id: "drive",
+      kind: "drive",
+      x: lvl.drive.x,
+      y: lvl.drive.y,
+      size: lvl.drive.size,
+      radius: GEAR_SPECS[lvl.drive.size].radius,
+      teeth: GEAR_SPECS[lvl.drive.size].teeth,
+      powered: true,
+      dir: lvl.drive.dir,
+      speed: 1.0,
+      angle: 0
+    });
+
+    // 1: Target gear
+    nodes.push({
+      id: "target",
+      kind: "target",
+      x: lvl.target.x,
+      y: lvl.target.y,
+      size: lvl.target.size,
+      radius: GEAR_SPECS[lvl.target.size].radius,
+      teeth: GEAR_SPECS[lvl.target.size].teeth,
+      powered: false,
+      dir: 0,
+      speed: 0,
+      angle: 0,
+      requiredDir: lvl.target.requiredDir
+    });
+
+    // Fixed jammed/obstacle gears
+    lvl.fixed.forEach((f, i) => {
+      nodes.push({
+        id: `fixed-${i}`,
+        kind: f.jammed ? "jammed" : "fixed",
+        x: f.x,
+        y: f.y,
+        size: f.size,
+        radius: GEAR_SPECS[f.size].radius,
+        teeth: GEAR_SPECS[f.size].teeth,
+        powered: false,
+        dir: 0,
+        speed: 0,
+        angle: 0
+      });
+    });
+
+    // Placed gears on pegs
+    placedGears.forEach((pg) => {
+      const peg = lvl.pegs[pg.pegIdx];
+      nodes.push({
+        id: `peg-${pg.pegIdx}`,
+        kind: "placed",
+        pegIdx: pg.pegIdx,
+        x: peg.x,
+        y: peg.y,
+        size: pg.size,
+        radius: GEAR_SPECS[pg.size].radius,
+        teeth: GEAR_SPECS[pg.size].teeth,
+        powered: false,
+        dir: 0,
+        speed: 0,
+        angle: 0
+      });
+    });
+
+    // BFS from drive gear to propagate rotation
+    const queue = [0];
+    while (queue.length > 0) {
+      const currIdx = queue.shift();
+      const curr = nodes[currIdx];
+
+      for (let i = 0; i < nodes.length; i++) {
+        if (i === currIdx) continue;
+        const next = nodes[i];
+        if (next.kind === "jammed") continue;
+
+        const dx = next.x - curr.x;
+        const dy = next.y - curr.y;
+        const dist = Math.hypot(dx, dy);
+        const idealDist = curr.radius + next.radius;
+
+        if (Math.abs(dist - idealDist) <= 0.14) {
+          const nextDir = -curr.dir;
+          const nextSpeed = curr.speed * (curr.teeth / next.teeth);
+          if (!next.powered) {
+            next.powered = true;
+            next.dir = nextDir;
+            next.speed = nextSpeed;
+            queue.push(i);
+          }
+        }
+      }
+    }
+
+    gearNodes = nodes;
+
+    // Check win condition
+    const target = gearNodes[1];
+    if (target.powered && target.dir === target.requiredDir && !levelSolved) {
+      levelSolved = true;
+      sound.playCuckoo();
+      setTimeout(() => {
+        winTitle.textContent = currentLevelIdx === LEVELS.length - 1
+          ? "All Attic Clocks Restored!"
+          : "Mechanism Restored!";
+        winSubtitle.textContent = currentLevelIdx === LEVELS.length - 1
+          ? "You mastered every gear train in the Clockmaker's Attic."
+          : "The cuckoo chimes cleanly in the attic.";
+        winOverlay.classList.remove("hidden");
+      }, 950);
+    }
+  }
+
+  // =========================================================================
+  // Pointer Interaction (Click-to-place/remove + Drag-and-drop)
+  // =========================================================================
+  function findPegAt(gx, gy) {
+    const lvl = LEVELS[currentLevelIdx];
+    let bestIdx = -1;
+    let bestDist = 0.55;
+    lvl.pegs.forEach((p, idx) => {
+      const d = Math.hypot(p.x - gx, p.y - gy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  }
+
+  function canPlaceOnPeg(pegIdx, size) {
+    const lvl = LEVELS[currentLevelIdx];
+    const peg = lvl.pegs[pegIdx];
+    const r = GEAR_SPECS[size].radius;
+
+    // Check overlap with drive, target, fixed, and other placed gears
+    for (const node of gearNodes) {
+      if (node.kind === "placed" && node.pegIdx === pegIdx) continue;
+      const dist = Math.hypot(node.x - peg.x, node.y - peg.y);
+      if (dist < node.radius + r - 0.14) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function placeOrSwapGear(pegIdx, size) {
+    const existingIdx = placedGears.findIndex((g) => g.pegIdx === pegIdx);
+    if (existingIdx !== -1) {
+      const old = placedGears[existingIdx];
+      trayCounts[old.size]++;
+      placedGears.splice(existingIdx, 1);
+    }
+    if (size && trayCounts[size] > 0 && canPlaceOnPeg(pegIdx, size)) {
+      trayCounts[size]--;
+      placedGears.push({ pegIdx, size });
+      sound.playClack(260);
+    } else if (existingIdx !== -1) {
+      sound.playClack(160);
+    }
+    if (trayCounts[selectedTraySize] <= 0) {
+      selectedTraySize = Object.keys(trayCounts).find((k) => trayCounts[k] > 0) || null;
+    }
+    renderTray();
+    recomputeSimulation();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (levelSolved) return;
+    sound.init();
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const g = screenToGrid(sx, sy);
+    const pegIdx = findPegAt(g.x, g.y);
+
+    if (pegIdx !== -1) {
+      const existing = placedGears.find((pg) => pg.pegIdx === pegIdx);
+      if (existing) {
+        // Remove gear on click
+        placeOrSwapGear(pegIdx, null);
+      } else if (selectedTraySize && trayCounts[selectedTraySize] > 0) {
+        placeOrSwapGear(pegIdx, selectedTraySize);
+      }
+    }
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    dragging.screenX = e.clientX - rect.left;
+    dragging.screenY = e.clientY - rect.top;
+  });
+
+  window.addEventListener("pointerup", (e) => {
+    if (!dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    if (sx >= 0 && sx <= rect.width && sy >= 0 && sy <= rect.height) {
+      const g = screenToGrid(sx, sy);
+      const pegIdx = findPegAt(g.x, g.y);
+      if (pegIdx !== -1) {
+        placeOrSwapGear(pegIdx, dragging.size);
+      }
+    }
+    dragging = null;
+  });
+
+  // =========================================================================
+  // Rendering
+  // =========================================================================
+  function drawGear(x, y, radiusPx, teeth, angle, color, opts = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    const toothDepth = Math.max(5, radiusPx * 0.16);
+    const outerR = radiusPx + toothDepth * 0.45;
+    const innerR = radiusPx - toothDepth * 0.55;
+
+    // Shadow
+    ctx.beginPath();
+    ctx.arc(2, 4, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.fill();
+
+    // Gear teeth
+    ctx.beginPath();
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.48;
+      const a3 = a0 + step * 0.72;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+
+    const grad = ctx.createRadialGradient(-radiusPx * 0.25, -radiusPx * 0.25, radiusPx * 0.1, 0, 0, outerR);
+    grad.addColorStop(0, opts.jammed ? "#6f6156" : "#f5d788");
+    grad.addColorStop(0.55, opts.jammed ? "#4a3f37" : color);
+    grad.addColorStop(1, opts.jammed ? "#2b241f" : "#704d16");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = opts.jammed ? "#241d18" : "#4b320c";
+    ctx.stroke();
+
+    // Inner cutout spokes
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR * 0.68, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(35, 22, 10, 0.5)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    for (let s = 0; s < 4; s++) {
+      const sa = (s * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(sa) * innerR * 0.25, Math.sin(sa) * innerR * 0.25);
+      ctx.lineTo(Math.cos(sa) * innerR * 0.68, Math.sin(sa) * innerR * 0.68);
+      ctx.lineWidth = Math.max(2, radiusPx * 0.1);
+      ctx.strokeStyle = opts.jammed ? "#3a312b" : "#8c621d";
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(4, radiusPx * 0.18), 0, Math.PI * 2);
+    ctx.fillStyle = opts.isDrive ? "#e07a38" : opts.isTarget ? "#5db87a" : "#2b1f16";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#f2cf78";
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawDirectionBadge(x, y, dir, label) {
+    ctx.save();
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    const text = `${label} (${dir === 1 ? "CW ↻" : "CCW ↺"})`;
+    const w = ctx.measureText(text).width + 14;
+    ctx.fillStyle = "rgba(22, 16, 11, 0.85)";
+    ctx.strokeStyle = "rgba(212, 168, 79, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 10, w, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f4ead5";
+    ctx.fillText(text, x, y + 4);
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Update gear rotations
+    let anyPowered = false;
+    gearNodes.forEach((n) => {
+      if (n.powered) {
+        n.angle += n.dir * n.speed * dt * 1.35;
+        anyPowered = true;
+      }
+    });
+    if (anyPowered && !levelSolved) {
+      sound.playTick();
+    }
+    if (levelSolved && cuckooPop < 1) {
+      cuckooPop = Math.min(1, cuckooPop + dt * 2.5);
+    }
+
+    // Clear & draw attic workbench
+    ctx.clearRect(0, 0, view.width, view.height);
+
+    // Warm lantern glow
+    const glow = ctx.createRadialGradient(
+      view.width * 0.5,
+      view.height * 0.35,
+      20,
+      view.width * 0.5,
+      view.height * 0.5,
+      Math.max(view.width, view.height) * 0.7
+    );
+    glow.addColorStop(0, "rgba(235, 168, 72, 0.14)");
+    glow.addColorStop(1, "rgba(12, 8, 5, 0.4)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    // Wooden clockmaker's board
+    const lvl = LEVELS[currentLevelIdx];
+    const boardW = lvl.cols * view.scale;
+    const boardH = lvl.rows * view.scale;
+    ctx.save();
+    ctx.fillStyle = "#2d1f16";
+    ctx.strokeStyle = "#6c4c33";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(view.offsetX - 10, view.offsetY - 10, boardW + 20, boardH + 20, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle wood plank lines
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
+    ctx.lineWidth = 1;
+    for (let r = 1; r < lvl.rows; r++) {
+      const py = view.offsetY + r * view.scale;
+      ctx.beginPath();
+      ctx.moveTo(view.offsetX - 8, py);
+      ctx.lineTo(view.offsetX + boardW + 8, py);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw empty pegs
+    lvl.pegs.forEach((p) => {
+      const pos = gridToScreen(p.x, p.y);
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, Math.max(6, view.scale * 0.11), 0, Math.PI * 2);
+      ctx.fillStyle = "#1a120c";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#b88a3c";
+      ctx.stroke();
+    });
+
+    // Draw gears
+    gearNodes.forEach((n) => {
+      const pos = gridToScreen(n.x, n.y);
+      const rPx = n.radius * view.scale;
+      const spec = GEAR_SPECS[n.size];
+      drawGear(pos.x, pos.y, rPx, n.teeth, n.angle, spec.color, {
+        jammed: n.kind === "jammed",
+        isDrive: n.kind === "drive",
+        isTarget: n.kind === "target"
+      });
+
+      if (n.kind === "drive") {
+        drawDirectionBadge(pos.x, pos.y - rPx - 16, n.dir, "Mainspring");
+      } else if (n.kind === "target") {
+        drawDirectionBadge(pos.x, pos.y - rPx - 16, n.requiredDir, "Cuckoo");
+        if (cuckooPop > 0) {
+          ctx.save();
+          ctx.font = `${Math.round(22 * cuckooPop)}px serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("🐦", pos.x, pos.y - rPx - 34 * cuckooPop);
+          ctx.restore();
+        }
+      }
+    });
+
+    // Draw dragged gear preview
+    if (dragging) {
+      const spec = GEAR_SPECS[dragging.size];
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      drawGear(dragging.screenX, dragging.screenY, spec.radius * view.scale, spec.teeth, now * 0.002, spec.color);
+      ctx.restore();
+    }
+
+    // Floating attic dust motes
+    dustMotes.forEach((m) => {
+      m.x = (m.x + m.vx + 1) % 1;
+      m.y = (m.y + m.vy + 1) % 1;
+      ctx.beginPath();
+      ctx.arc(m.x * view.width, m.y * view.height, m.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(244, 224, 178, ${m.alpha})`;
+      ctx.fill();
+    });
+
+    requestAnimationFrame(frame);
+  }
+
+  // =========================================================================
+  // UI Controls
+  // =========================================================================
+  document.getElementById("btn-reset").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-prev").addEventListener("click", () => loadLevel(currentLevelIdx - 1));
+  document.getElementById("btn-next").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+  document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-continue").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+
+  const soundBtn = document.getElementById("btn-sound");
+  soundBtn.addEventListener("click", () => {
+    sound.muted = !sound.muted;
+    soundBtn.textContent = sound.muted ? "🔇" : "🔊";
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+
+  // Start!
+  loadLevel(0);
+  requestAnimationFrame(frame);
+})();

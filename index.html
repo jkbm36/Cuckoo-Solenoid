@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Clockmaker's Attic — 2D Gear Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="hud-left">
+        <h1 class="title">The Clockmaker's Attic</h1>
+        <span id="level-badge" class="badge">Level 1 / 6</span>
+      </div>
+      <div class="hud-center">
+        <p id="level-hint" class="hint">Connect the Mainspring to the Cuckoo Escapement.</p>
+      </div>
+      <div class="hud-right">
+        <button id="btn-prev" class="icon-btn" title="Previous Level" aria-label="Previous Level">◀</button>
+        <button id="btn-next" class="icon-btn" title="Next Level" aria-label="Next Level">▶</button>
+        <button id="btn-reset" class="btn" title="Reset Level">Reset</button>
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal">
+          <div class="cuckoo-icon">🕰️</div>
+          <h2 id="win-title">Mechanism Restored!</h2>
+          <p id="win-subtitle">The cuckoo chimes cleanly in the attic.</p>
+          <div class="modal-actions">
+            <button id="btn-replay" class="btn secondary">Replay</button>
+            <button id="btn-continue" class="btn primary">Next Clock ➔</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="tray-bar">
+      <div class="tray-label">Brass Gear Tray <span class="tray-sub">(Click a gear, then click a peg — or drag &amp; drop)</span></div>
+      <div id="gear-tray" class="gear-tray"></div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
