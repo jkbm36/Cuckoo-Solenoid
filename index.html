@@ -27,6 +27,28 @@
     <main class="stage-wrap">
       <canvas id="game-canvas"></canvas>
 
+      <div id="main-menu" class="overlay" role="dialog" aria-modal="true" aria-label="Main Menu">
+        <div class="modal menu-modal">
+          <div class="menu-emblem">⚙️🕰️⚙️</div>
+          <h2 class="menu-title">The Clockmaker's Attic</h2>
+          <p class="menu-subtitle">Restore the broken brass gear trains and awaken the cuckoo chimes.</p>
+          <div class="menu-buttons">
+            <button id="btn-start" class="btn primary menu-btn">Start Game</button>
+            <button id="btn-instructions" class="btn secondary menu-btn">Instructions</button>
+            <button id="btn-menu-restart" class="btn secondary menu-btn">Restart</button>
+          </div>
+          <div id="instructions-box" class="instructions-box hidden">
+            <h3>How to Play</h3>
+            <ul>
+              <li>Select a brass gear from the tray below, then click an empty peg (or drag &amp; drop).</li>
+              <li>Meshing gears reverse rotation direction (CW ↻ ↔ CCW ↺).</li>
+              <li>Power the <strong>Cuckoo</strong> gear in the required direction to chime!</li>
+              <li>Click a placed gear to return it to the tray.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
       <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true">
         <div class="modal">
           <div class="cuckoo-icon">🕰️</div>

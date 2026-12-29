@@ -909,6 +909,28 @@
   // =========================================================================
   // UI Controls
   // =========================================================================
+  const mainMenu = document.getElementById("main-menu");
+  const instructionsBox = document.getElementById("instructions-box");
+
+  document.getElementById("btn-start").addEventListener("click", () => {
+    sound.init();
+    sound.playClack(280);
+    mainMenu.classList.add("hidden");
+  });
+
+  document.getElementById("btn-instructions").addEventListener("click", () => {
+    sound.init();
+    sound.playClack(220);
+    instructionsBox.classList.toggle("hidden");
+  });
+
+  document.getElementById("btn-menu-restart").addEventListener("click", () => {
+    sound.init();
+    sound.playClack(200);
+    loadLevel(0);
+    mainMenu.classList.add("hidden");
+  });
+
   document.getElementById("btn-reset").addEventListener("click", () => loadLevel(currentLevelIdx));
   document.getElementById("btn-prev").addEventListener("click", () => loadLevel(currentLevelIdx - 1));
   document.getElementById("btn-next").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
