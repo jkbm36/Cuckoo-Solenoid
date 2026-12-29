@@ -408,7 +408,7 @@
       for (let i = 0; i < nodes.length; i++) {
         if (i === currIdx) continue;
         const next = nodes[i];
-        if (next.kind === "jammed") continue;
+        if (next.kind === "jammed" && !manualSolenoidActive && !next.pinUnlocked) continue;
 
         const dx = next.x - curr.x;
         const dy = next.y - curr.y;
@@ -507,6 +507,22 @@
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+
+    // Check if user clicked a magnetic solenoid plunger housing to activate its corresponding pin-lock
+    for (const n of gearNodes) {
+      if (n.kind === "jammed") {
+        const p2 = gridToScreen(n.x, n.y);
+        const px = p2.x + n.radius * view.scale + 10;
+        const py = p2.y;
+        if (Math.abs(sx - px) <= 18 && Math.abs(sy - py) <= 22) {
+          n.pinUnlocked = !n.pinUnlocked;
+          sound.playClack(n.pinUnlocked ? 340 : 160);
+          recomputeSimulation();
+          return;
+        }
+      }
+    }
+
     const g = screenToGrid(sx, sy);
     const pegIdx = findPegAt(g.x, g.y);
 
@@ -884,7 +900,7 @@
       if (n.kind === "jammed" && driveNode) {
         const p1 = gridToScreen(driveNode.x, driveNode.y);
         const p2 = gridToScreen(n.x, n.y);
-        const unlocked = anyPlacedPowered;
+        const unlocked = anyPlacedPowered || Boolean(n.pinUnlocked);
 
         // Interconnected copper conduit with rhythmic pulse
         ctx.save();
