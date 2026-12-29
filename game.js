@@ -103,16 +103,20 @@
   const LEVELS = [
     {
       title: "First Tick",
-      hint: "Place a Medium gear on the center peg to link the Mainspring to the Cuckoo.",
-      cols: 6,
+      hint: "Activate Solenoids #1 and #2 on the beat, then link the Mainspring to the Cuckoo.",
+      cols: 7,
       rows: 4,
-      drive: { x: 1.3, y: 2.0, size: "M", dir: 1 },
-      target: { x: 4.18, y: 2.0, size: "M", requiredDir: 1 },
+      drive: { x: 1.2, y: 2.0, size: "M", dir: 1 },
+      target: { x: 5.52, y: 2.0, size: "M", requiredDir: 1 },
       pegs: [
-        { x: 2.74, y: 2.0 }
+        { x: 2.4, y: 2.0 },
+        { x: 4.32, y: 2.0 }
       ],
-      fixed: [],
-      tray: { S: 0, M: 1, L: 0 }
+      fixed: [
+        { x: 3.36, y: 1.05, size: "S", jammed: true },
+        { x: 3.36, y: 2.95, size: "S", jammed: true }
+      ],
+      tray: { S: 0, M: 2, L: 0 }
     },
     {
       title: "Reverse Escapement",
