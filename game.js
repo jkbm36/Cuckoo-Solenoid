@@ -120,9 +120,10 @@
     },
     {
       title: "Reverse Escapement",
-      hint: "The Cuckoo needs Counter-Clockwise (CCW) spin. Use two meshing gears!",
+      hint: "Fast cadence! Activate Solenoids #1 → #2 → #3 on the beat, then link CCW.",
       cols: 7,
       rows: 4,
+      cadence: 1.4,
       drive: { x: 1.2, y: 2.0, size: "M", dir: 1 },
       target: { x: 5.04, y: 2.0, size: "M", requiredDir: -1 },
       pegs: [
@@ -130,7 +131,11 @@
         { x: 3.6, y: 2.0 },
         { x: 2.4, y: 0.95 }
       ],
-      fixed: [],
+      fixed: [
+        { x: 1.2, y: 0.95, size: "S", jammed: true },
+        { x: 3.6, y: 0.95, size: "S", jammed: true },
+        { x: 5.04, y: 0.95, size: "S", jammed: true }
+      ],
       tray: { S: 2, M: 1, L: 0 }
     },
     {
@@ -331,6 +336,10 @@
     sequenceStep = 0;
     manualSolenoidActive = false;
     timeRemaining = 60;
+    if (lvl.cadence) {
+      pendulumFactor = lvl.cadence;
+      if (pendulumChoiceEl) pendulumChoiceEl.value = String(lvl.cadence);
+    }
     updateTimerBadge();
     winOverlay.classList.add("hidden");
 
