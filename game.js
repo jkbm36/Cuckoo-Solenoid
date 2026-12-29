@@ -214,6 +214,7 @@
   const sound = new SoundEngine();
 
   const levelBadge = document.getElementById("level-badge");
+  const comboBadge = document.getElementById("combo-badge");
   const levelHint = document.getElementById("level-hint");
   const gearTrayEl = document.getElementById("gear-tray");
   const winOverlay = document.getElementById("win-overlay");
@@ -233,6 +234,14 @@
   let activePegCursor = 0; // Keyboard-selected peg index
   let manualSolenoidActive = false; // Manual solenoid activation state
   let sequenceStep = 0; // Current index in solenoid activation sequence
+  let comboCount = 0; // Consecutive on-beat solenoid activations
+  let score = 0; // Total score from timed solenoid activations
+
+  function updateComboBadge() {
+    if (comboBadge) {
+      comboBadge.textContent = `Combo ${comboCount}x · ${score} pts`;
+    }
+  }
 
   // Dust motes for attic atmosphere
   const dustMotes = Array.from({ length: 34 }, () => ({
@@ -519,16 +528,28 @@
       const px = p2.x + n.radius * view.scale + 10;
       const py = p2.y;
       if (Math.abs(sx - px) <= 18 && Math.abs(sy - py) <= 22) {
+        const syncPhase = performance.now() * 0.0022 * pendulumFactor;
+        const onBeat = Math.abs(Math.sin(syncPhase)) < 0.25;
         if (jIdx === sequenceStep) {
           n.pinUnlocked = true;
           sequenceStep++;
-          sound.playClack(340);
+          if (onBeat) {
+            comboCount++;
+            score += 100 * comboCount;
+            sound.playClack(340 + comboCount * 40);
+          } else {
+            comboCount = 0;
+            score += 25;
+            sound.playClack(260);
+          }
         } else {
-          // Out of sequence: reset sequence
+          // Out of sequence: reset sequence and combo
           jammedNodes.forEach((jn) => { jn.pinUnlocked = false; });
           sequenceStep = 0;
+          comboCount = 0;
           sound.playClack(130);
         }
+        updateComboBadge();
         recomputeSimulation();
         return;
       }
@@ -1117,9 +1138,20 @@
       sound.init();
       const jammedNodes = gearNodes.filter((n) => n.kind === "jammed");
       if (sequenceStep < jammedNodes.length) {
+        const syncPhase = performance.now() * 0.0022 * pendulumFactor;
+        const onBeat = Math.abs(Math.sin(syncPhase)) < 0.25;
         jammedNodes[sequenceStep].pinUnlocked = true;
         sequenceStep++;
-        sound.playClack(340);
+        if (onBeat) {
+          comboCount++;
+          score += 100 * comboCount;
+          sound.playClack(340 + comboCount * 40);
+        } else {
+          comboCount = 0;
+          score += 25;
+          sound.playClack(260);
+        }
+        updateComboBadge();
         recomputeSimulation();
       }
     } else if (e.key === "r" || e.key === "R") {
