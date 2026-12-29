@@ -893,8 +893,10 @@
     // Draw interconnected mechanical conduits & magnetic plunger pin-locks
     const driveNode = gearNodes[0];
     const anyPlacedPowered = gearNodes.some((n) => n.kind === "placed" && n.powered) || manualSolenoidActive;
-    const rhythmicPulse = 0.5 + 0.5 * Math.sin(now * 0.0044 * pendulumFactor);
-    const solenoidSwing = Math.sin(now * 0.0022 * pendulumFactor) * 0.28;
+    const syncPhase = now * 0.0022 * pendulumFactor;
+    const isBeatWindow = Math.abs(Math.sin(syncPhase)) < 0.25;
+    const rhythmicPulse = 0.5 + 0.5 * Math.sin(syncPhase * 2);
+    const solenoidSwing = Math.sin(syncPhase) * 0.28;
 
     gearNodes.forEach((n) => {
       if (n.kind === "jammed" && driveNode) {
@@ -943,6 +945,19 @@
         ctx.arc(0, 17, 3.5, 0, Math.PI * 2);
         ctx.fillStyle = unlocked ? "#f2cf78" : "#d4a84f";
         ctx.fill();
+        ctx.restore();
+
+        // Timing & activation indicator above solenoid
+        ctx.save();
+        ctx.font = "bold 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const badgeY = py - 18;
+        ctx.fillStyle = isBeatWindow ? "#5db87a" : "rgba(244, 234, 213, 0.45)";
+        ctx.beginPath();
+        ctx.arc(px + 1, badgeY - 10, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = unlocked ? "#5db87a" : "#e07a38";
+        ctx.fillText(unlocked ? "ACTIVE" : (isBeatWindow ? "SYNC!" : "LOCKED"), px + 1, badgeY);
         ctx.restore();
       }
     });
