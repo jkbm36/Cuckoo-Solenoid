@@ -215,6 +215,7 @@
 
   const levelBadge = document.getElementById("level-badge");
   const comboBadge = document.getElementById("combo-badge");
+  const timerBadge = document.getElementById("timer-badge");
   const levelHint = document.getElementById("level-hint");
   const gearTrayEl = document.getElementById("gear-tray");
   const winOverlay = document.getElementById("win-overlay");
@@ -236,10 +237,17 @@
   let sequenceStep = 0; // Current index in solenoid activation sequence
   let comboCount = 0; // Consecutive on-beat solenoid activations
   let score = 0; // Total score from timed solenoid activations
+  let timeRemaining = 60; // Countdown timer in seconds
 
   function updateComboBadge() {
     if (comboBadge) {
       comboBadge.textContent = `Combo ${comboCount}x · ${score} pts`;
+    }
+  }
+
+  function updateTimerBadge() {
+    if (timerBadge) {
+      timerBadge.textContent = `Time ${Math.max(0, Math.ceil(timeRemaining))}s`;
     }
   }
 
@@ -303,6 +311,8 @@
     cuckooPop = 0;
     sequenceStep = 0;
     manualSolenoidActive = false;
+    timeRemaining = 60;
+    updateTimerBadge();
     winOverlay.classList.add("hidden");
 
     levelBadge.textContent = `Level ${currentLevelIdx + 1} / ${LEVELS.length}`;
@@ -536,6 +546,8 @@
           if (onBeat) {
             comboCount++;
             score += 100 * comboCount;
+            timeRemaining += 5;
+            updateTimerBadge();
             sound.playClack(340 + comboCount * 40);
           } else {
             comboCount = 0;
@@ -855,6 +867,18 @@
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
+    // Countdown timer (active during gameplay)
+    const menuOpen = mainMenu && !mainMenu.classList.contains("hidden");
+    if (!menuOpen && !levelSolved) {
+      timeRemaining -= dt;
+      updateTimerBadge();
+      if (timeRemaining <= 0) {
+        comboCount = 0;
+        updateComboBadge();
+        loadLevel(currentLevelIdx);
+      }
+    }
+
     // Update gear rotations
     let anyPowered = false;
     gearNodes.forEach((n) => {
@@ -1145,6 +1169,8 @@
         if (onBeat) {
           comboCount++;
           score += 100 * comboCount;
+          timeRemaining += 5;
+          updateTimerBadge();
           sound.playClack(340 + comboCount * 40);
         } else {
           comboCount = 0;
